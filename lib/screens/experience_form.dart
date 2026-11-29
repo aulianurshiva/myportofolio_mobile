@@ -1,5 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/utils/date_format.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class ExperienceFormPage extends StatefulWidget {
   const ExperienceFormPage({super.key});
@@ -18,24 +25,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   String _thumbnail = "";
   DateTime? _startedAt;
   DateTime? _endedAt;
-
-  static const List<String> _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
-  String _formatDate(DateTime date) =>
-      '${date.day} ${_months[date.month - 1]} ${date.year}';
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -60,10 +50,10 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     setState(() {
       if (isStart) {
         _startedAt = picked;
-        _startController.text = _formatDate(picked);
+        _startController.text = formatDate(picked);
       } else {
         _endedAt = picked;
-        _endController.text = _formatDate(picked);
+        _endController.text = formatDate(picked);
       }
     });
   }
@@ -75,20 +65,81 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
         uri.host.isNotEmpty;
   }
 
-  void _resetForm() {
-    _formKey.currentState!.reset();
-    _startController.clear();
-    _endController.clear();
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final auth = context.read<AuthState>();
+    final api = context.read<ApiClient>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    // Pastikan sudah login (kalau belum, buka layar login).
+    final loggedIn = await ensureLoggedIn(context);
+    if (!loggedIn || !mounted) return;
+
     setState(() {
-      _title = "";
-      _description = "";
-      _thumbnail = "";
-      _startedAt = null;
-      _endedAt = null;
+      _isSubmitting = true;
     });
+
+    try {
+      final thumbnail = _thumbnail.trim();
+
+      final created = await api.createExperience(
+        Experience(
+          title: _title.trim(),
+          description: _description.trim(),
+          thumbnail: thumbnail.isEmpty ? null : thumbnail,
+          startedAt: _startedAt!.toUtc(),
+          endedAt: _endedAt?.toUtc(),
+        ),
+        token: auth.token!,
+      );
+
+      if (!mounted) return;
+      _showSuccessDialog(created);
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        // Token tidak valid/kadaluarsa: logout lalu minta login ulang.
+        await auth.logout();
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Sesi berakhir. Silakan login ulang.')),
+        );
+        if (!mounted) return;
+        await ensureLoggedIn(context);
+      } else if (e.statusCode == 403) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Akun ini tidak punya izin menambah experience '
+              '(hanya pemilik portofolio).',
+            ),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan experience (${e.statusCode}).'),
+          ),
+        );
+      }
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Tidak bisa terhubung ke server.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 
-  void _showSummary() {
+  void _showSuccessDialog(Experience created) {
+    // Navigator halaman ini, diambil sebelum dialog dibuka.
+    final navigator = Navigator.of(context);
+    final endedAt = created.endedAt;
+    final thumbnail = created.thumbnail;
+
     showDialog(
       context: context,
       builder: (context) {
@@ -98,14 +149,14 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Title: ${_title.trim()}'),
-                Text('Deskripsi: ${_description.trim()}'),
+                Text('Title: ${created.title}'),
+                Text('Deskripsi: ${created.description}'),
                 Text(
-                  'Thumbnail: ${_thumbnail.trim().isEmpty ? "-" : _thumbnail.trim()}',
+                  'Thumbnail: ${thumbnail == null || thumbnail.isEmpty ? "-" : thumbnail}',
                 ),
-                Text('Mulai: ${_formatDate(_startedAt!)}'),
+                Text('Mulai: ${formatDate(created.startedAt)}'),
                 Text(
-                  'Selesai: ${_endedAt == null ? "Present" : _formatDate(_endedAt!)}',
+                  'Selesai: ${endedAt == null ? "Present" : formatDate(endedAt)}',
                 ),
               ],
             ),
@@ -114,8 +165,13 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
             TextButton(
               child: const Text('OK'),
               onPressed: () {
-                Navigator.pop(context);
-                _resetForm();
+                navigator.pop(); // tutup dialog
+                // Ganti form dengan daftar baru supaya entri baru langsung muncul.
+                navigator.pushReplacement(
+                  MaterialPageRoute(
+                    builder: (_) => const ExperienceListScreen(),
+                  ),
+                );
               },
             ),
           ],
@@ -293,15 +349,20 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                     style: ButtonStyle(
                       backgroundColor: WidgetStateProperty.all(primary),
                     ),
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        _showSummary();
-                      }
-                    },
-                    child: const Text(
-                      "Save",
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    onPressed: _isSubmitting ? null : _submit,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            "Save",
+                            style: TextStyle(color: Colors.white),
+                          ),
                   ),
                 ),
               ),
