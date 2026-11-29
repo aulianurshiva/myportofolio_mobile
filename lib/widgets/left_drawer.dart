@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/interest_form.dart';
 import 'package:myportofolio_mobile/screens/interest_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
@@ -53,6 +54,18 @@ class LeftDrawer extends StatelessWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.business_center_outlined),
+            title: const Text('Experience List'),
+            onTap: () {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ExperienceListScreen(),
+                ),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.favorite_outline),
             title: const Text('Interest List'),
             onTap: () {
@@ -82,9 +95,12 @@ class LeftDrawer extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.work_outline),
             title: const Text('Add Experience'),
-            onTap: () {
-              Navigator.pushReplacement(
-                context,
+            onTap: () async {
+              final navigator = Navigator.of(context);
+              final loggedIn = await ensureLoggedIn(context);
+              if (!loggedIn) return;
+
+              navigator.pushReplacement(
                 MaterialPageRoute(
                   builder: (context) => const ExperienceFormPage(),
                 ),

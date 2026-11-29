@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/interest_form.dart';
 import 'package:myportofolio_mobile/screens/interest_list_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
@@ -41,6 +42,10 @@ class ItemCard extends StatelessWidget {
               MaterialPageRoute(builder: (context) => const InterestFormPage()),
             );
           } else if (item.name == "Tambah Experience") {
+            // Route guard: wajib login sebelum membuka form.
+            final loggedIn = await ensureLoggedIn(context);
+            if (!loggedIn) return;
+
             navigator.push(
               MaterialPageRoute(
                 builder: (context) => const ExperienceFormPage(),
@@ -50,6 +55,12 @@ class ItemCard extends StatelessWidget {
             navigator.push(
               MaterialPageRoute(
                 builder: (context) => const InterestListScreen(),
+              ),
+            );
+          } else if (item.name == "Lihat Experience") {
+            navigator.push(
+              MaterialPageRoute(
+                builder: (context) => const ExperienceListScreen(),
               ),
             );
           } else if (item.name == "Logout") {
