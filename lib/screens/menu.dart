@@ -72,7 +72,9 @@ class MyHomePage extends StatelessWidget {
                       crossAxisSpacing: 10,
                       mainAxisSpacing: 10,
                       crossAxisCount: 3,
-                      childAspectRatio: 1.6,
+                      // Dibuat lebih tinggi supaya label 2 baris
+                      // (mis. "Tambah Experience") tidak overflow.
+                      childAspectRatio: 1.2,
                       shrinkWrap: true,
                       children: items.map((ItemHomepage item) {
                         return ItemCard(item);
