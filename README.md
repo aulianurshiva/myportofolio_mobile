@@ -1,3 +1,5 @@
+[![CI](https://github.com/aulianurshiva/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/aulianurshiva/myportofolio_mobile/actions/workflows/main.yaml)
+
 Nama: Aulia Nur Shiva
 
 NPM: 2506619316
@@ -6,15 +8,52 @@ Kelas: PBP A
 
 ## MyPortfolio Mobile
 
-Aplikasi mobile Flutter sebagai klien portofolio pribadi, pendamping website Django `myportofolio`. Halaman utama menampilkan identitas pemilik (`InfoCard`) dan menu aksi berwarna (`ItemCard`) yang memunculkan `SnackBar` ketika ditekan.
+Aplikasi mobile Flutter sebagai klien portofolio pribadi, pendamping website Django `myportofolio`. Halaman utama menampilkan identitas pemilik (`InfoCard`) dan menu aksi berwarna (`ItemCard`) untuk melihat dan menambah Interest dan Experience yang tersimpan di backend Django REST Framework. Operasi baca bersifat publik, sedangkan operasi tulis memerlukan login dengan autentikasi berbasis token.
+
+### Tautan Backend
+
+- Repositori backend Django: https://github.com/aulianurshiva/myportofolio
+- API yang sudah di-deploy: https://aulia-nur51-myportofolio.pws.cs.ui.ac.id
+- Contoh endpoint publik: https://aulia-nur51-myportofolio.pws.cs.ui.ac.id/api/v1/experiences/
+
+Fitur baca (daftar dan detail) dapat dicoba tanpa login. Fitur tulis (Tambah Interest dan Tambah Experience) hanya dapat dilakukan oleh pemilik portofolio (superuser). Akun uji untuk asisten dosen saya sertakan pada catatan pengumpulan di SCELE.
 
 ### Cara menjalankan
 
 ```bash
 flutter pub get
-flutter run -d chrome
+dart run build_runner build --delete-conflicting-outputs
 flutter analyze
+flutter test
 ```
+
+Berkas `*.g.dart` (hasil `json_serializable`) tidak ikut di-commit, sehingga `build_runner` harus dijalankan setelah `flutter pub get`.
+
+Base URL backend diatur lewat `--dart-define=API_BASE_URL=...` (default: `http://10.0.2.2:8000`, alamat mesin lokal dari Android emulator). Opsi `--dart-define` hanya terbaca saat aplikasi dimulai, jadi perlu menjalankan ulang `flutter run` (hot reload tidak cukup) setelah mengubahnya.
+
+Terhadap backend lokal (`python manage.py runserver` di repositori backend):
+
+```bash
+# Chrome / web
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+
+# Android emulator
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+```
+
+Terhadap backend yang sudah di-deploy (disarankan memakai Android emulator atau APK; Chrome dapat terblokir CORS karena `CORS_ALLOWED_ORIGINS` di production dibatasi):
+
+```bash
+flutter run -d <id-emulator> --dart-define=API_BASE_URL=https://aulia-nur51-myportofolio.pws.cs.ui.ac.id
+```
+
+Build APK release:
+
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=https://aulia-nur51-myportofolio.pws.cs.ui.ac.id
+```
+
+Pada GitHub Actions, nilai `API_BASE_URL` diambil dari repository variable `API_BASE_URL` (Settings, Secrets and variables, Actions, Variables). Hasil build APK dapat diunduh dari artefak `app-release-apk` pada run workflow yang sukses.
 
 ### Tugas 7
 
@@ -76,6 +115,8 @@ Saya menggunakan ChatGPT sebagai asisten selama mengerjakan Tugas 8.
 
 ### Tugas 9
 
+Pada tugas ini, bagian portofolio yang diintegrasikan penuh dengan endpoint DRF (daftar, detail, dan form terautentikasi) adalah **Experience**. Interest, yang setara dengan Project pada tutorial, juga ikut terhubung ke API dengan pola yang sama.
+
 1. `@JsonSerializable(fieldRename: FieldRename.snake)` membuat konversi objek Dart ke JSON dilakukan otomatis dan konsisten, termasuk memetakan nama field camelCase di Dart ke snake_case di backend Django. Misalnya `startedAt` otomatis menjadi `started_at`. `@JsonKey(includeToJson: false)` mengecualikan field yang hanya diterima dari backend, yaitu `id`, `isOngoing`, `starCount`, dan `isStarred` pada model Experience, sehingga field tersebut tidak ikut terkirim saat POST. Jika memakai `Map<String, dynamic>` mentah dari widget, key harus diketik manual dan salah ketik tidak terdeteksi saat kompilasi. Pada model Experience, mengirim `'startedAt'` alih-alih `'started_at'` akan membuat Django menolak request dengan error 400 karena `started_at` dianggap kosong, sedangkan membaca `json['endedAt']` dari respons akan diam-diam menghasilkan `null` sehingga experience yang sudah selesai tampil seolah masih berlangsung. Dengan model ber-anotasi, semua key dihasilkan dari satu sumber, yaitu nama field di kelas model, dan field yang dihitung server (misalnya `star_count`) tidak pernah terkirim dari client. Hal ini juga diverifikasi pada `test/widget_test.dart`.
 
 2. `Future` yang dipakai `FutureBuilder` sebaiknya dibuat di `initState()` karena method ini hanya dijalankan sekali saat state dibuat, sedangkan `build()` bisa dipanggil berkali-kali, misalnya saat `setState`, perubahan orientasi, atau papan ketik muncul. Jika `Future` dibuat di dalam `build()`, setiap rebuild mengirim request API baru dan `FutureBuilder` kembali ke kondisi loading, sehingga tampilan berkedip dan request terkirim berulang. Dengan menyimpannya di field pada `initState()`, request hanya dikirim sekali dan baru dibuat ulang saat pengguna refresh atau menekan Retry. `ApiClient` sebaiknya melempar `ApiException` daripada mengembalikan `null` karena `null` tidak menjelaskan penyebab kegagalan dan bisa tertukar dengan data kosong. Dengan `ApiException` yang membawa `statusCode`, aplikasi bisa membedakan penanganannya: 401 berarti sesi dihapus dan pengguna diminta login ulang, 403 berarti menampilkan pesan bahwa akun tidak punya izin, dan status lain menampilkan pesan gagal menyimpan. `FutureBuilder` juga otomatis menampilkan kondisi error beserta tombol Retry lewat `snapshot.hasError`.
@@ -86,7 +127,7 @@ Saya menggunakan ChatGPT sebagai asisten selama mengerjakan Tugas 8.
 
 ### AI Disclosure Tugas 9
 
-Saya menggunakan ChatGPT sebagai asisten selama mengerjakan Tugas 8.
+Saya menggunakan ChatGPT sebagai asisten selama mengerjakan Tugas 9.
 
 - **Bagian yang dibantu AI:** Membantu memahami requirement GitHub Actions untuk project Flutter, termasuk penggunaan `very_good_workflows`, proses build APK release, dan pengunggahan artifact `app-release-apk`. AI juga membantu menganalisis penyebab kegagalan workflow akibat formatting kode Dart serta menjelaskan warning yang muncul setelah workflow berhasil dijalankan.
 - **Strategi prompting:** Saya memberikan pertanyaan berdasarkan instruksi tugas dan kendala yang saya temui selama proses pengerjaan, seperti meminta penjelasan mengenai requirement GitHub Actions, mengirimkan screenshot error workflow untuk mengetahui penyebab kegagalan, serta menanyakan arti warning setelah proses build berhasil.
