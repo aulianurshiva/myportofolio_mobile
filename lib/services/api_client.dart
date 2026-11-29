@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
 import 'package:myportofolio_mobile/models/interest.dart';
 
 /// Exception yang dilempar saat API membalas status non-2xx.
@@ -29,6 +30,7 @@ class ApiClient {
   dynamic _decode(http.Response response) =>
       jsonDecode(utf8.decode(response.bodyBytes));
 
+  // Interest
   Future<List<Interest>> getInterests() async {
     final response = await _client.get(
       _uri('/api/v1/interests/'),
@@ -60,6 +62,39 @@ class ApiClient {
     return Interest.fromJson(_decode(response) as Map<String, dynamic>);
   }
 
+  // Experience
+  Future<List<Experience>> getExperiences() async {
+    final response = await _client.get(
+      _uri('/api/v1/experiences/'),
+      headers: const {'Accept': 'application/json'},
+    );
+    _ensureSuccess(response);
+
+    final decoded = _decode(response) as List<dynamic>;
+    return decoded
+        .map((item) => Experience.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<Experience> createExperience(
+    Experience experience, {
+    required String token,
+  }) async {
+    final response = await _client.post(
+      _uri('/api/v1/experiences/'),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json; charset=UTF-8',
+        'Authorization': 'Token $token',
+      },
+      body: jsonEncode(experience.toJson()),
+    );
+    _ensureSuccess(response);
+
+    return Experience.fromJson(_decode(response) as Map<String, dynamic>);
+  }
+
+  // Auth
   Future<String> obtainToken(String username, String password) async {
     final response = await _client.post(
       _uri('/api/v1/auth/token/'),
