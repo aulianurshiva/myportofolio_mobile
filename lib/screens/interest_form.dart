@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/models/interest.dart';
+import 'package:myportofolio_mobile/screens/interest_list_screen.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
@@ -93,6 +94,9 @@ class _InterestFormPageState extends State<InterestFormPage> {
   }
 
   void _showSuccessDialog(Interest created) {
+    // Navigator halaman ini, diambil sebelum dialog dibuka.
+    final navigator = Navigator.of(context);
+
     showDialog(
       context: context,
       builder: (context) {
@@ -114,8 +118,11 @@ class _InterestFormPageState extends State<InterestFormPage> {
             TextButton(
               child: const Text('OK'),
               onPressed: () {
-                Navigator.pop(context);
-                _formKey.currentState!.reset();
+                navigator.pop(); // tutup dialog
+                // Ganti form dengan daftar baru supaya entri baru langsung muncul.
+                navigator.pushReplacement(
+                  MaterialPageRoute(builder: (_) => const InterestListScreen()),
+                );
               },
             ),
           ],
